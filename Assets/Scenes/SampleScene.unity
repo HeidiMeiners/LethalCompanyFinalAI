@@ -246,7 +246,7 @@ GameObject:
   - component: {fileID: 100933110}
   m_Layer: 0
   m_Name: Thumper
-  m_TagString: Enemy
+  m_TagString: Enemy4
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -498,7 +498,7 @@ GameObject:
   - component: {fileID: 142204111}
   m_Layer: 0
   m_Name: Eyeless Dog
-  m_TagString: Enemy
+  m_TagString: Enemy2
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -1446,15 +1446,15 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 583360233}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 1, z: 44}
+  m_LocalRotation: {x: 0, y: 0.7071068, z: 0, w: 0.7071068}
+  m_LocalPosition: {x: 0.62, y: 1, z: -36.1}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 330585546}
   - {fileID: 1646963898}
   m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 90, z: 0}
 --- !u!114 &583360238
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1524,7 +1524,7 @@ GameObject:
   - component: {fileID: 742001928}
   m_Layer: 0
   m_Name: Nutcracker
-  m_TagString: Enemy
+  m_TagString: Enemy3
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -2554,6 +2554,7 @@ GameObject:
   - component: {fileID: 1144541286}
   - component: {fileID: 1144541285}
   - component: {fileID: 1144541284}
+  - component: {fileID: 1144541289}
   m_Layer: 0
   m_Name: Bracken
   m_TagString: Enemy
@@ -2601,11 +2602,11 @@ CapsuleCollider:
     serializedVersion: 2
     m_Bits: 0
   m_LayerOverridePriority: 0
-  m_IsTrigger: 0
+  m_IsTrigger: 1
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 2
-  m_Radius: 0.5
+  m_Radius: 0.8
   m_Height: 2
   m_Direction: 1
   m_Center: {x: 0, y: 0, z: 0}
@@ -2681,6 +2682,32 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1610364329}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1144541289
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1144541283}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 290d3d1af47b706468033d32780989f5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BrackenAI
+  speed: 5
+  gravity: -9.81
+  playerCamera: {fileID: 0}
+  detectionAngle: 25
+  detectionDistance: 20
+  huntingSpeed: 10
+  rotationSpeed: 180
+  stoppingDistance: 1.5
+  retreatSpeed: 5
+  retreatDistance: 10
+  retreatDuration: 3
+  attackDistance: 2.5
+  attackDuration: 1
+  attackSpeed: 15
 --- !u!1 &1169755571
 GameObject:
   m_ObjectHideFlags: 0
@@ -3578,7 +3605,7 @@ GameObject:
   - component: {fileID: 1646963898}
   m_Layer: 0
   m_Name: Shotpoint
-  m_TagString: Untagged
+  m_TagString: Player
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -3837,7 +3864,7 @@ GameObject:
   - component: {fileID: 1808183680}
   m_Layer: 0
   m_Name: Coil-Head
-  m_TagString: Enemy
+  m_TagString: Enemy1
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
