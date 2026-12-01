@@ -3,178 +3,197 @@ using UnityEngine;
 [RequireComponent(typeof(CharacterController))]
 public class CoilHeadAI : MonoBehaviour
 {
-    [Header("Movement")]
-    public float patrolSpeed = 4.5f;
-    public float chargeSpeed = 9.5f;
-    public float rotationSpeed = 360f;
-    public float gravity = -9.81f;
-
-    [Header("Vision Sensors")]
-    public float detectionRange = 35f;
-    public float playerLookAngle = 35f; // Ángulo cerrado para que tengas que apuntarle bien para congelarlo
-    public float wallCheckDistance = 1.6f;
-
-    [Header("Combat")]
-    public float killDistance = 1.4f;
-
-    private enum State { Frozen, Wander, Chase }
-    private State state = State.Wander;
-
     private CharacterController controller;
     private Transform player;
 
-    private Quaternion wanderTarget;
-    private float wanderTimer;
-    private float velocityY;
-    private float avoidSide = 1f;
+    [Header("Movement")]
+    public float speed = 6.5f;
+    public float gravity = -9.81f;
+
+    [Header("Detection")]
+    public float detectionAngle = 35f;
+    public float detectionDistance = 40f;
+
+    [Header("Hunting")]
+    public float huntingSpeed = 6.5f;
+    public float rotationSpeed = 360f;
+    public float stoppingDistance = 0.5f;
+
+    [Header("Attack")]
+    public float attackDistance = 2.0f;
+    public float attackDuration = 0.8f;
+    public float attackSpeed = 14f;
+
+    private bool isAttacking = false;
+    private float attackTimer = 0f;
+    private bool isBeingWatched;
+
+    private Vector3 velocity;
 
     void Start()
     {
         controller = GetComponent<CharacterController>();
 
         GameObject playerObject = GameObject.FindGameObjectWithTag("Player");
+
         if (playerObject != null)
         {
             player = playerObject.transform;
         }
-
-        PickNewDirection(false);
+        else
+        {
+            Debug.LogError("No se encontró al jugador");
+        }
     }
 
     void Update()
     {
         if (player == null || Global.personajeMuerto) return;
 
-        float distToPlayer = Vector3.Distance(transform.position, player.position);
+        isBeingWatched = IsPlayerLooking();
 
-    
-        if (IsPlayerLooking())
+        if (controller.isGrounded && velocity.y < 0)
         {
-            state = State.Frozen;
-        }
-       
-        else if (distToPlayer <= detectionRange)
-        {
-            state = State.Chase;
-        }
-        
-        else
-        {
-            state = State.Wander;
+            velocity.y = -2f;
         }
 
-        Vector3 move = Vector3.zero;
+        velocity.y += gravity * Time.deltaTime;
 
-        switch (state)
+        Vector3 movement = Vector3.zero;
+
+        float distance = Vector3.Distance(
+            transform.position,
+            player.position
+        );
+
+        // Si el jugador lo está mirando, se congela por completo (cancela ataque y persecución)
+        if (isBeingWatched)
         {
-            case State.Frozen:
-                
-                move = Vector3.zero;
-                break;
-
-            case State.Wander:
-                transform.rotation = Quaternion.RotateTowards(transform.rotation, wanderTarget, rotationSpeed * Time.deltaTime);
-                move = transform.forward * patrolSpeed;
-                wanderTimer -= Time.deltaTime;
-
-                if (IsWallInDirection(transform.forward, wallCheckDistance) || wanderTimer <= 0f)
-                {
-                    PickNewDirection(true);
-                }
-                break;
-
-            case State.Chase:
-                Vector3 toPlayer = player.position - transform.position;
-                toPlayer.y = 0f;
-
-                Vector3 desiredDir = toPlayer.normalized;
-
-                if (IsWallInDirection(desiredDir, wallCheckDistance))
-                {
-                    Vector3 rightDir = Quaternion.Euler(0f, 85f * avoidSide, 0f) * desiredDir;
-                    Vector3 leftDir = Quaternion.Euler(0f, -85f * avoidSide, 0f) * desiredDir;
-
-                    if (!IsWallInDirection(rightDir, wallCheckDistance))
-                        desiredDir = rightDir;
-                    else if (!IsWallInDirection(leftDir, wallCheckDistance))
-                    {
-                        avoidSide *= -1f;
-                        desiredDir = leftDir;
-                    }
-                }
-
-                if (desiredDir.sqrMagnitude > 0.01f)
-                {
-                    Quaternion targetRot = Quaternion.LookRotation(desiredDir);
-                    transform.rotation = Quaternion.RotateTowards(transform.rotation, targetRot, rotationSpeed * Time.deltaTime);
-                }
-
-                move = transform.forward * chargeSpeed;
-                break;
+            isAttacking = false;
+            movement = Vector3.zero;
         }
-
-        
-        if (state != State.Frozen)
+        else if (isAttacking)
         {
-            Vector3 flatToPlayer = player.position - transform.position;
-            flatToPlayer.y = 0f;
-            if (flatToPlayer.magnitude <= killDistance)
+            attackTimer -= Time.deltaTime;
+            movement = Attacking();
+
+            if (distance < 0.8f || attackTimer <= 0)
             {
-                Global.personajeMuerto = true;
-                Debug.Log("Personaje asesinado por Coil-Head");
+                isAttacking = false;
             }
         }
+        else if (distance <= attackDistance)
+        {
+            Attack();
+        }
+        else
+        {
+            movement = Hunting();
+        }
 
-       
-        if (controller.isGrounded && velocityY < 0f) velocityY = -2f;
-        velocityY += gravity * Time.deltaTime;
-        move.y = velocityY;
+        movement += Vector3.up * velocity.y;
 
-        controller.Move(move * Time.deltaTime);
+        controller.Move(movement * Time.deltaTime);
+
+        // Matar al jugador si lo alcanza mientras no está congelado
+        if (!isBeingWatched && distance <= 1.3f)
+        {
+            Global.personajeMuerto = true;
+            Debug.Log("Personaje asesinado por Coil-Head");
+        }
     }
 
     private bool IsPlayerLooking()
     {
         Vector3 origin = player.position + Vector3.up * 0.5f;
         Vector3 target = transform.position + Vector3.up * 0.5f;
-        Vector3 dirToEnemy = target - origin;
+        Vector3 directionToEnemy = (target - origin).normalized;
 
-        if (dirToEnemy.magnitude > detectionRange) return false;
+        float distance = Vector3.Distance(origin, target);
+        if (distance > detectionDistance)
+            return false;
 
         Vector3 playerForward = player.forward;
         playerForward.y = 0f;
-        Vector3 flatDir = new Vector3(dirToEnemy.x, 0f, dirToEnemy.z);
 
-        
-        if (Vector3.Angle(playerForward, flatDir) > playerLookAngle) return false;
+        Vector3 flatDirection = new Vector3(directionToEnemy.x, 0f, directionToEnemy.z).normalized;
 
-        
-        if (Physics.Raycast(origin, dirToEnemy.normalized, out RaycastHit hit, detectionRange, ~0, QueryTriggerInteraction.Ignore))
+        float angle = Vector3.Angle(playerForward, flatDirection);
+
+        if (angle > detectionAngle)
+            return false;
+
+        RaycastHit hit;
+
+        if (Physics.Raycast(origin, directionToEnemy, out hit, detectionDistance, ~0, QueryTriggerInteraction.Ignore))
         {
-            return hit.transform.root == transform.root;
+            if (hit.transform.root == transform.root)
+            {
+                return true;
+            }
         }
 
         return false;
     }
 
-    private void PickNewDirection(bool turnAround)
+    private Vector3 Hunting()
     {
-        float yaw = turnAround
-            ? transform.eulerAngles.y + (Random.value > 0.5f ? 90f : -90f)
-            : Random.Range(0f, 360f);
-        wanderTarget = Quaternion.Euler(0f, yaw, 0f);
-        wanderTimer = Random.Range(2f, 4f);
+        if (isBeingWatched)
+            return Vector3.zero;
+
+        Vector3 direction = player.position - transform.position;
+        direction.y = 0;
+
+        float distance = direction.magnitude;
+
+        if (distance > stoppingDistance)
+        {
+            Quaternion targetRotation = Quaternion.LookRotation(direction);
+
+            transform.rotation = Quaternion.RotateTowards(
+                transform.rotation,
+                targetRotation,
+                rotationSpeed * Time.deltaTime
+            );
+
+            return transform.forward * huntingSpeed;
+        }
+
+        return Vector3.zero;
     }
 
-    private bool IsWallInDirection(Vector3 dir, float dist)
+    private void Attack()
     {
-        Vector3 origin = transform.position + Vector3.up * 0.5f;
-        if (Physics.Raycast(origin, dir.normalized, out RaycastHit hit, dist, ~0, QueryTriggerInteraction.Ignore))
+        isAttacking = true;
+        attackTimer = attackDuration;
+        Debug.Log("¡COIL-HEAD ATACANDO!");
+    }
+
+    private Vector3 Attacking()
+    {
+        Vector3 direction = player.position - transform.position;
+        direction.y = 0;
+
+        if (direction != Vector3.zero)
         {
-            if (hit.transform.root == transform.root) return false;
-            if (hit.transform.root == player.root) return false;
-            return true;
+            Quaternion targetRotation = Quaternion.LookRotation(direction);
+
+            transform.rotation = Quaternion.RotateTowards(
+                transform.rotation,
+                targetRotation,
+                rotationSpeed * Time.deltaTime
+            );
         }
-        return false;
+
+        return transform.forward * attackSpeed;
+    }
+
+    private void OnTriggerEnter(Collider other)
+    {
+        if (!isBeingWatched && other.CompareTag("Player"))
+        {
+            Global.personajeMuerto = true;
+            Debug.Log("Personaje asesinado por Coil-Head");
+        }
     }
 }

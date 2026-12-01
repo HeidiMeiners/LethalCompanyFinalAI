@@ -3,35 +3,38 @@ using UnityEngine;
 [RequireComponent(typeof(CharacterController))]
 public class EyelessDogAI : MonoBehaviour
 {
-    [Header("Movement")]
-    public float wanderSpeed = 3.5f;
-    public float chargeSpeed = 9.5f;
-    public float rotationSpeed = 360f;
-    public float gravity = -9.81f;
-
-    [Header("Hearing Sensors")]
-    public float stepHearingRange = 14f;
-    public float gunshotHearingRange = 35f;
-    public float minNoiseSpeed = 0.5f;
-    public float wallCheckDistance = 1.6f;
-
-    [Header("Combat & Health")]
-    public float killDistance = 1.4f;
-    public int maxHealth = 3;
-    private int currentHealth;
-
-    private enum State { Wander, ChaseSound }
-    private State state = State.Wander;
-
     private CharacterController controller;
     private Transform player;
     private CharacterController playerController;
 
-    private Quaternion wanderTarget;
-    private float wanderTimer;
+    [Header("Movement")]
+    public float speed = 3.5f;
+    public float gravity = -9.81f;
+
+    [Header("Hearing Detection")]
+    public float stepHearingDistance = 12f;
+    public float gunshotHearingDistance = 35f;
+    public float minNoiseSpeed = 0.5f;
+    public float memoryDuration = 3f;
+
+    [Header("Hunting")]
+    public float huntingSpeed = 6.5f;
+    public float rotationSpeed = 240f;
+    public float stoppingDistance = 0.5f;
+
+    [Header("Attack & Health")]
+    public float attackDistance = 2.0f;
+    public float attackDuration = 0.8f;
+    public float attackSpeed = 14f;
+    public int maxHealth = 3;
+
+    private int currentHealth;
+    private bool isAttacking = false;
+    private float attackTimer = 0f;
+    private float alertTimer = 0f;
     private Vector3 lastHeardPosition;
-    private float velocityY;
-    private float avoidSide = 1f;
+
+    private Vector3 velocity;
 
     void Start()
     {
@@ -39,135 +42,156 @@ public class EyelessDogAI : MonoBehaviour
         currentHealth = maxHealth;
 
         GameObject playerObject = GameObject.FindGameObjectWithTag("Player");
+
         if (playerObject != null)
         {
             player = playerObject.transform;
             playerController = playerObject.GetComponent<CharacterController>();
+            lastHeardPosition = transform.position;
         }
-
-        PickNewDirection(false);
+        else
+        {
+            Debug.LogError("No se encontró al jugador");
+        }
     }
 
     void Update()
     {
         if (player == null || Global.personajeMuerto) return;
 
-        ListenForNoise();
+        bool heardNoise = ListenForNoise();
 
-        Vector3 move = Vector3.zero;
-
-        switch (state)
+        if (heardNoise)
         {
-            case State.Wander:
-                transform.rotation = Quaternion.RotateTowards(transform.rotation, wanderTarget, rotationSpeed * Time.deltaTime);
-                move = transform.forward * wanderSpeed;
-                wanderTimer -= Time.deltaTime;
-
-                if (IsWallInDirection(transform.forward, wallCheckDistance) || wanderTimer <= 0f)
-                {
-                    PickNewDirection(true);
-                }
-                break;
-
-            case State.ChaseSound:
-                Vector3 toSound = lastHeardPosition - transform.position;
-                toSound.y = 0f;
-
-                if (toSound.magnitude <= 1.2f)
-                {
-                    state = State.Wander;
-                    PickNewDirection(false);
-                    break;
-                }
-
-                Vector3 desiredDir = toSound.normalized;
-
-                if (IsWallInDirection(desiredDir, wallCheckDistance))
-                {
-                    Vector3 rightDir = Quaternion.Euler(0f, 85f * avoidSide, 0f) * desiredDir;
-                    Vector3 leftDir = Quaternion.Euler(0f, -85f * avoidSide, 0f) * desiredDir;
-
-                    if (!IsWallInDirection(rightDir, wallCheckDistance))
-                        desiredDir = rightDir;
-                    else if (!IsWallInDirection(leftDir, wallCheckDistance))
-                    {
-                        avoidSide *= -1f;
-                        desiredDir = leftDir;
-                    }
-                }
-
-                if (desiredDir.sqrMagnitude > 0.01f)
-                {
-                    Quaternion targetRot = Quaternion.LookRotation(desiredDir);
-                    transform.rotation = Quaternion.RotateTowards(transform.rotation, targetRot, rotationSpeed * Time.deltaTime);
-                }
-
-                move = transform.forward * chargeSpeed;
-                break;
+            lastHeardPosition = player.position;
+            alertTimer = memoryDuration;
+        }
+        else if (alertTimer > 0f)
+        {
+            alertTimer -= Time.deltaTime;
         }
 
-        Vector3 flatToPlayer = player.position - transform.position;
-        flatToPlayer.y = 0f;
-        if (flatToPlayer.magnitude <= killDistance)
+        if (controller.isGrounded && velocity.y < 0)
+        {
+            velocity.y = -2f;
+        }
+
+        velocity.y += gravity * Time.deltaTime;
+
+        Vector3 movement = Vector3.zero;
+
+        float distanceToPlayer = Vector3.Distance(
+            transform.position,
+            player.position
+        );
+
+        if (isAttacking)
+        {
+            attackTimer -= Time.deltaTime;
+            movement = Attacking();
+
+            if (distanceToPlayer < 0.8f || attackTimer <= 0f)
+            {
+                isAttacking = false;
+            }
+        }
+        else if (alertTimer > 0f && distanceToPlayer <= attackDistance)
+        {
+            Attack();
+        }
+        else if (alertTimer > 0f)
+        {
+            movement = Hunting();
+        }
+
+        movement += Vector3.up * velocity.y;
+
+        controller.Move(movement * Time.deltaTime);
+
+        if (alertTimer > 0f && distanceToPlayer <= 1.3f)
         {
             Global.personajeMuerto = true;
             Debug.Log("Personaje asesinado por Eyeless Dog");
         }
-
-        if (controller.isGrounded && velocityY < 0f) velocityY = -2f;
-        velocityY += gravity * Time.deltaTime;
-        move.y = velocityY;
-
-        controller.Move(move * Time.deltaTime);
     }
 
-    private void ListenForNoise()
+    private bool ListenForNoise()
     {
-        float dist = Vector3.Distance(transform.position, player.position);
+        float distance = Vector3.Distance(transform.position, player.position);
 
-        if (Input.GetMouseButtonDown(0) && dist <= gunshotHearingRange)
+        // 1. Escucha disparos a larga distancia
+        if (Input.GetMouseButtonDown(0) && distance <= gunshotHearingDistance)
         {
-            lastHeardPosition = player.position;
-            state = State.ChaseSound;
-            return;
-        }
-
-        float playerSpeed = playerController != null ? playerController.velocity.magnitude : 0f;
-        if (playerSpeed > minNoiseSpeed && dist <= stepHearingRange)
-        {
-            lastHeardPosition = player.position;
-            state = State.ChaseSound;
-        }
-    }
-
-    private void PickNewDirection(bool turnAround)
-    {
-        float yaw = turnAround
-            ? transform.eulerAngles.y + (Random.value > 0.5f ? 90f : -90f)
-            : Random.Range(0f, 360f);
-        wanderTarget = Quaternion.Euler(0f, yaw, 0f);
-        wanderTimer = Random.Range(2f, 4f);
-    }
-
-    private bool IsWallInDirection(Vector3 dir, float dist)
-    {
-        Vector3 origin = transform.position + Vector3.up * 0.5f;
-        if (Physics.Raycast(origin, dir.normalized, out RaycastHit hit, dist, ~0, QueryTriggerInteraction.Ignore))
-        {
-            if (hit.transform.root == transform.root) return false;
-            if (hit.transform.root == player.root) return false;
             return true;
         }
+
+        // 2. Escucha pasos si el jugador se está moviendo cerca
+        float playerSpeed = playerController != null ? playerController.velocity.magnitude : 0f;
+        if (playerSpeed > minNoiseSpeed && distance <= stepHearingDistance)
+        {
+            return true;
+        }
+
         return false;
+    }
+
+    private Vector3 Hunting()
+    {
+        Vector3 direction = lastHeardPosition - transform.position;
+        direction.y = 0f;
+
+        float distance = direction.magnitude;
+
+        if (distance > stoppingDistance)
+        {
+            Quaternion targetRotation = Quaternion.LookRotation(direction);
+
+            transform.rotation = Quaternion.RotateTowards(
+                transform.rotation,
+                targetRotation,
+                rotationSpeed * Time.deltaTime
+            );
+
+            return transform.forward * huntingSpeed;
+        }
+
+        return Vector3.zero;
+    }
+
+    private void Attack()
+    {
+        isAttacking = true;
+        attackTimer = attackDuration;
+        Debug.Log("¡EYELESS DOG ATACANDO!");
+    }
+
+    private Vector3 Attacking()
+    {
+        Vector3 direction = lastHeardPosition - transform.position;
+        direction.y = 0f;
+
+        if (direction != Vector3.zero)
+        {
+            Quaternion targetRotation = Quaternion.LookRotation(direction);
+
+            transform.rotation = Quaternion.RotateTowards(
+                transform.rotation,
+                targetRotation,
+                rotationSpeed * Time.deltaTime
+            );
+        }
+
+        return transform.forward * attackSpeed;
     }
 
     public void TakeDamage(int amount)
     {
         currentHealth -= amount;
+
         if (player != null)
         {
             lastHeardPosition = player.position;
-            state = State.ChaseSound;
+            alertTimer = memoryDuration;
         }
 
         if (currentHealth <= 0)
@@ -183,6 +207,12 @@ public class EyelessDogAI : MonoBehaviour
         {
             TakeDamage(1);
             Destroy(other.gameObject);
+        }
+
+        if (alertTimer > 0f && other.CompareTag("Player"))
+        {
+            Global.personajeMuerto = true;
+            Debug.Log("Personaje asesinado por Eyeless Dog");
         }
     }
 }

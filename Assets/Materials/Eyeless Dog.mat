@@ -39,9 +39,11 @@ Material:
     serializedVersion: 3
     m_TexEnvs: []
     m_Ints: []
-    m_Floats: []
+    m_Floats:
+    - _Metallic: 0.241
+    - _Smoothness: 1
     m_Colors:
-    - _BaseColor: {r: 1, g: 0.36306185, b: 0.33018857, a: 1}
-    - _Color: {r: 1, g: 0.36306182, b: 0.33018854, a: 1}
+    - _BaseColor: {r: 1, g: 0.052631572, b: 0, a: 1}
+    - _Color: {r: 1, g: 0.05263155, b: 0, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

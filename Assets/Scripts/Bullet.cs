@@ -18,7 +18,7 @@ public class Bullet : MonoBehaviour
         {
             Debug.Log("enemigo");
             Global.enemy++;
-            if (Global.enemy == 10)
+            if (Global.enemy == 4)
             {
                 Destroy(collision.gameObject);
             }
