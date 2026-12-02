@@ -58,7 +58,7 @@ public class PlayerController : MonoBehaviour
 
             if (direction.sqrMagnitude > 0.01f)
             {
-                Quaternion targetRotation = Quaternion.LookRotation(direction);
+                Quaternion targetRotation = Quaternion.LookRotation(-direction);
 
                 transform.rotation = Quaternion.Slerp(
                     transform.rotation,
