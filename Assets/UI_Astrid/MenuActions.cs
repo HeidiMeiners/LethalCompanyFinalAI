@@ -3,7 +3,7 @@ using UnityEngine.SceneManagement;
 
 public class MenuActions : MonoBehaviour
 {
-    [SerializeField] private string gameSceneName = "SampleScene";
+    private string gameSceneName = "Instructions";
 
     public void StartGame()
     {

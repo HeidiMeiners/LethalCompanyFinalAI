@@ -9,6 +9,9 @@ EditorBuildSettings:
     path: Assets/Scenes/MainMenu.unity
     guid: 7ca3815a010c6be4b8db44e6fafe23b5
   - enabled: 1
+    path: Assets/Scenes/Instructions.unity
+    guid: 2b78ef22613d8cb4096ceb056277516f
+  - enabled: 1
     path: Assets/Scenes/SampleScene.unity
     guid: 99c9720ab356a0642a771bea13969a05
   - enabled: 1
@@ -17,6 +20,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/WGameOver.unity
     guid: 1817bae41c92302449aff3637fb1474b
+  - enabled: 1
+    path: Assets/Scenes/Credits.unity
+    guid: 0aaadd65328b67b43817256a35e0ec64
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   m_UseUCBPForAssetBundles: 0
